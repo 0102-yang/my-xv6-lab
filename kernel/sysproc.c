@@ -105,3 +105,12 @@ sys_uptime(void)
   release(&tickslock);
   return xticks;
 }
+
+uint64
+sys_interpose(void)
+{
+  struct proc *p = myproc();
+  argint(0, &(p->mask));
+  argstr(1, p->allowed_path, MAXPATH);
+  return 0;
+}

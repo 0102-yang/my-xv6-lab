@@ -272,6 +272,8 @@ kfork(void)
     return -1;
   }
   np->sz = p->sz;
+  np->mask = p->mask;
+  strncpy(np->allowed_path, p->allowed_path, MAXPATH);
 
   // copy saved user registers.
   *(np->trapframe) = *(p->trapframe);
@@ -663,12 +665,12 @@ void
 procdump(void)
 {
   static char *states[] = {
-  [UNUSED]    "unused",
-  [USED]      "used",
-  [SLEEPING]  "sleep ",
-  [RUNNABLE]  "runble",
-  [RUNNING]   "run   ",
-  [ZOMBIE]    "zombie"
+    "unused",
+    "used",
+    "sleep ",
+    "runble",
+    "run   ",
+    "zombie"
   };
   struct proc *p;
   char *state;

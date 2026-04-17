@@ -101,47 +101,70 @@ extern uint64 sys_unlink(void);
 extern uint64 sys_link(void);
 extern uint64 sys_mkdir(void);
 extern uint64 sys_close(void);
+extern uint64 sys_interpose(void);
 
 // An array mapping syscall numbers from syscall.h
 // to the function that handles the system call.
 static uint64 (*syscalls[])(void) = {
-[SYS_fork]    sys_fork,
-[SYS_exit]    sys_exit,
-[SYS_wait]    sys_wait,
-[SYS_pipe]    sys_pipe,
-[SYS_read]    sys_read,
-[SYS_kill]    sys_kill,
-[SYS_exec]    sys_exec,
-[SYS_fstat]   sys_fstat,
-[SYS_chdir]   sys_chdir,
-[SYS_dup]     sys_dup,
-[SYS_getpid]  sys_getpid,
-[SYS_sbrk]    sys_sbrk,
-[SYS_pause]   sys_pause,
-[SYS_uptime]  sys_uptime,
-[SYS_open]    sys_open,
-[SYS_write]   sys_write,
-[SYS_mknod]   sys_mknod,
-[SYS_unlink]  sys_unlink,
-[SYS_link]    sys_link,
-[SYS_mkdir]   sys_mkdir,
-[SYS_close]   sys_close,
+  0,
+  sys_fork,    // 0: SYS_fork
+  sys_exit,    // 1: SYS_exit
+  sys_wait,    // 2: SYS_wait
+  sys_pipe,    // 3: SYS_pipe
+  sys_read,    // 4: SYS_read
+  sys_kill,    // 5: SYS_kill
+  sys_exec,    // 6: SYS_exec
+  sys_fstat,   // 7: SYS_fstat
+  sys_chdir,   // 8: SYS_chdir
+  sys_dup,     // 9: SYS_dup
+  sys_getpid,  // 10: SYS_getpid
+  sys_sbrk,    // 11: SYS_sbrk
+  sys_pause,   // 12: SYS_pause
+  sys_uptime,  // 13: SYS_uptime
+  sys_open,    // 14: SYS_open
+  sys_write,   // 15: SYS_write
+  sys_mknod,   // 16: SYS_mknod
+  sys_unlink,  // 17: SYS_unlink
+  sys_link,    // 18: SYS_link
+  sys_mkdir,   // 19: SYS_mkdir
+  sys_close,   // 20: SYS_close
+  sys_interpose // 21: SYS_interpose
 };
 
 void
 syscall(void)
 {
-  int num;
   struct proc *p = myproc();
+  const int num = p->trapframe->a7;
+  if (p->mask & 1 << num)
+  {
+    if (p->mask == 1 << SYS_open || p->mask == 1 << SYS_exec)
+    {
+      char path[MAXPATH];
+      argstr(0, path, MAXPATH);
+      if (strncmp(path, p->allowed_path, MAXPATH) == 0)
+      {
+        if (p->mask == 1 << SYS_open)
+          p->trapframe->a0 = sys_open();
+        else
+          p->trapframe->a0 = sys_exec();
+        return;
+      }
+    }
+    p->trapframe->a0 = -1;
+    return;
+  }
 
-  num = p->trapframe->a7;
-  if(num > 0 && num < NELEM(syscalls) && syscalls[num]) {
+  if (num > 0 && num < NELEM(syscalls) && syscalls[num])
+  {
     // Use num to lookup the system call function for num, call it,
     // and store its return value in p->trapframe->a0
     p->trapframe->a0 = syscalls[num]();
-  } else {
+  }
+  else
+  {
     printf("%d %s: unknown sys call %d\n",
-            p->pid, p->name, num);
+           p->pid, p->name, num);
     p->trapframe->a0 = -1;
   }
 }
